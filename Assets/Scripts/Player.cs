@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class DirectAnimationSwitcher : MonoBehaviour
+public class Player : MonoBehaviour
 {
     private Animator animator;
     private string[] animationNames = { "Walk", "Fat1", "Fat2", "Fat3", "Fat4" };
@@ -23,6 +23,8 @@ public class DirectAnimationSwitcher : MonoBehaviour
         animator = GetComponent<Animator>();
         targetPosition = transform.position;
         MettreAJourAnimation();
+
+        PlayAnimation(currentIndex);
     }
 
     void Update()
@@ -75,5 +77,21 @@ public class DirectAnimationSwitcher : MonoBehaviour
     public void AjouterEnergie(float valeur)
     {
         energie = Mathf.Clamp(energie + valeur, 0f, energieMax);
+    void PlayAnimation(int index)
+    {
+        string targetAnimation = animationNames[index];
+        animator.Play(targetAnimation);
+    }
+
+    public void PlayNextAnimation(){
+        // Incrémente l'index sans dépasser la taille du tableau
+        int originalIndex = currentIndex ;
+        currentIndex = Mathf.Min(currentIndex + 1, animationNames.Length - 1);
+        if(originalIndex != currentIndex){
+            GameObject fond = GameObject.Find("fond/RawImage");
+            BackgroundScroller bg = fond.GetComponent<BackgroundScroller>();
+            bg.scrollSpeed = bg.scrollSpeed * 0.8f ; // decrease it by 20%
+        }
+        PlayAnimation(currentIndex);
     }
 }
