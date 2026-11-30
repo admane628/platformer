@@ -7,12 +7,16 @@ public class MovingSprites : MonoBehaviour
     public bool toDestroy = true;
     private float leftBoundaryX;
 
+    [Header("Audio Settings")]
+    public AudioClip sonBadFood;
+    public AudioClip sonGoodFood;
+    [Range(0f, 1f)] public float volume = 1f;
+
     void Start()
     {
         Camera cam = Camera.main;
         Vector3 leftEdge = cam.ViewportToWorldPoint(new Vector3(0, 0, cam.nearClipPlane));
         leftBoundaryX = leftEdge.x - 1f;
-        
     }
 
     void Update()
@@ -29,19 +33,34 @@ public class MovingSprites : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D collision)
     {
-        if (toDestroy && collision.gameObject.name == "Player"){
+        if (toDestroy && collision.gameObject.name == "Player")
+        {
             Player player = collision.gameObject.GetComponent<Player>();
 
-            if(gameObject.name.Contains("badfood")){
+            if (gameObject.name.Contains("badfood"))
+            {
                 Debug.Log("badfood :( ");
-                player.PlayNextAnimation();     
-                player.baisserEnergie();           
-            } else{
+                JouerSon(sonBadFood);
+                player.PlayNextAnimation();
+                player.baisserEnergie();
+            }
+            else
+            {
                 Debug.Log("goodfood :) ");
+                JouerSon(sonGoodFood);
                 player.ajouterEnergie();
             }
+
             Debug.Log(player.energie);
             Destroy(gameObject);
+        }
+    }
+
+    private void JouerSon(AudioClip clip)
+    {
+        if (clip != null)
+        {
+            AudioSource.PlayClipAtPoint(clip, transform.position, volume);
         }
     }
 }

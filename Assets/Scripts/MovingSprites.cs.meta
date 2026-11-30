@@ -1,2 +1,13 @@
 fileFormatVersion: 2
 guid: a0d6c128bccbc9d4e9a890fbbc7ba805
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - sonBadFood: {fileID: 8300000, guid: 0fcf6cbfefe3b284cbe0d98752a5232e, type: 3}
+  - sonGoodFood: {fileID: 8300000, guid: 785ecd23669720d4488f90cde61cf434, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

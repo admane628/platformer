@@ -22,10 +22,10 @@ public class MicrobeWave : MonoBehaviour
 
     void Update()
     {
-        // Déplacement vers la gauche
+        // Dï¿½placement vers la gauche
         transform.Translate(Vector2.left * speed * Time.deltaTime);
 
-        // Destruction hors écran
+        // Destruction hors ï¿½cran
         if (transform.position.x < leftBoundaryX)
         {
             Destroy(gameObject);
@@ -38,11 +38,11 @@ public class MicrobeWave : MonoBehaviour
         {
             Debug.Log("CONTACT AVEC LES MICROBES !");
 
-            // Récupération du script Player
+            // Rï¿½cupï¿½ration du script Player
             Player player = collision.gameObject.GetComponent<Player>();
-
-            // Destruction de la vague et de ses trois bactéries
+            // Destruction de la vague et de ses trois bactï¿½ries
             Destroy(gameObject);
+            
         }
     }
 }
