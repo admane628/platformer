@@ -6,6 +6,10 @@ public class Player : MonoBehaviour
     private Animator animator;
     private string[] animationNames = { "Walk", "Fat1", "Fat2", "Fat3", "Fat4" };
     private int currentIndex = 0;
+    
+    [Header("Énergie")]
+    [Range(0, 100)] public float energie = 50f;
+    [SerializeField] [Range(0, 100)] private float pourcentageChangement = 10f;
 
     [SerializeField] private float moveAmount = 1f;
     [SerializeField] private float moveSpeed = 15f; // Increased slightly for snappier response
@@ -22,7 +26,6 @@ public class Player : MonoBehaviour
 
     void Update()
     {
-
         if (Keyboard.current == null) return;
 
         if (Keyboard.current.upArrowKey.wasPressedThisFrame && targetPosition.y < -1.5)
@@ -44,21 +47,34 @@ public class Player : MonoBehaviour
         transform.position = Vector3.MoveTowards(transform.position, targetPosition, moveSpeed * Time.fixedDeltaTime);
     }
 
+    public void ajouterEnergie()
+    {
+        energie = Mathf.Min(energie + energie * pourcentageChangement / 100f, 100f);
+        GameObject fond = GameObject.Find("fond/RawImage");
+        BackgroundScroller bg = fond.GetComponent<BackgroundScroller>();
+        bg.scrollSpeed = bg.scrollSpeed * 1.2f; // increase it by 20%
+    }
+
+    public void baisserEnergie()
+    {
+        energie = Mathf.Max(energie - energie * pourcentageChangement / 100f, 0f);
+        GameObject fond = GameObject.Find("fond/RawImage");
+        BackgroundScroller bg = fond.GetComponent<BackgroundScroller>();
+        bg.scrollSpeed = bg.scrollSpeed * 0.8f; // decrease it by 20%
+    }
+
     void PlayAnimation(int index)
     {
         string targetAnimation = animationNames[index];
         animator.Play(targetAnimation);
     }
 
-    public void PlayNextAnimation(){
+    public void PlayNextAnimation()
+    {
         // Incrémente l'index sans dépasser la taille du tableau
-        int originalIndex = currentIndex ;
+        int originalIndex = currentIndex;
         currentIndex = Mathf.Min(currentIndex + 1, animationNames.Length - 1);
-        if(originalIndex != currentIndex){
-            GameObject fond = GameObject.Find("fond/RawImage");
-            BackgroundScroller bg = fond.GetComponent<BackgroundScroller>();
-            bg.scrollSpeed = bg.scrollSpeed * 0.8f ; // decrease it by 20%
-        }
+ 
         PlayAnimation(currentIndex);
     }
 }

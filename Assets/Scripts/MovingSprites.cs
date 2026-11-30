@@ -34,8 +34,13 @@ public class MovingSprites : MonoBehaviour
 
             if(gameObject.name.Contains("badfood")){
                 Debug.Log("badfood :( ");
-                player.PlayNextAnimation();                
+                player.PlayNextAnimation();     
+                player.baisserEnergie();           
+            } else{
+                Debug.Log("goodfood :) ");
+                player.ajouterEnergie();
             }
+            Debug.Log(player.energie);
             Destroy(gameObject);
         }
     }
