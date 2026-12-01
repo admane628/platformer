@@ -13,19 +13,20 @@ public class MicrobeWave : MonoBehaviour
     {
         Camera cam = Camera.main;
 
-        Vector3 leftEdge = cam.ViewportToWorldPoint(
-            new Vector3(0, 0, cam.nearClipPlane)
-        );
+        if (cam != null)
+        {
+            Vector3 leftEdge = cam.ViewportToWorldPoint(
+                new Vector3(0, 0, cam.nearClipPlane)
+            );
 
-        leftBoundaryX = leftEdge.x - 1f;
+            leftBoundaryX = leftEdge.x - 1f;
+        }
     }
 
     void Update()
     {
-        // D�placement vers la gauche
         transform.Translate(Vector2.left * speed * Time.deltaTime);
 
-        // Destruction hors �cran
         if (transform.position.x < leftBoundaryX)
         {
             Destroy(gameObject);
@@ -34,15 +35,19 @@ public class MicrobeWave : MonoBehaviour
 
     void OnTriggerEnter2D(Collider2D collision)
     {
-        if (toDestroy && collision.gameObject.name == "Player")
+        if (!toDestroy) return;
+
+        Player player = collision.GetComponentInParent<Player>();
+
+        if (player != null)
         {
             Debug.Log("CONTACT AVEC LES MICROBES !");
 
-            // R�cup�ration du script Player
-            Player player = collision.gameObject.GetComponent<Player>();
-            // Destruction de la vague et de ses trois bact�ries
+            player.baisserEnergie();
+
+            Debug.Log("Énergie restante : " + player.energie);
+
             Destroy(gameObject);
-            
         }
     }
 }
