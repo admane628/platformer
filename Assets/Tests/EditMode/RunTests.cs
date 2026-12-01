@@ -1,0 +1,178 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using NutriRun.Core;
+using NutriRun.Tests;
+using UnityEngine;
+
+public class RunTests
+{
+    static FoodInfo F(string id) { return FoodCatalog.Find(id); }
+
+    [Test] public void PlanificateurEquiteEtVoieLibre()
+    {
+        for (int seed = 1; seed <= 200; seed++)
+        {
+            var planner = new RowPlanner(ZoneConfig.Market(), seed);
+            float last = 0f;
+            for (float d = 20f; d < 500f; d += Config.RowSpacing)
+            {
+                List<PlannedFood> row = planner.NextRow(d);
+                var lanes = new HashSet<int>();
+                bool safe = false;
+                foreach (PlannedFood p in row)
+                {
+                    Assert.IsTrue(lanes.Add(p.Lane), "deux aliments sur la même voie");
+                    if (p.Food.Kind == FoodKind.Balanced) last = d;
+                    if (p.Food.Kind == FoodKind.Balanced || p.Food.Kind == FoodKind.Water) safe = true;
+                    Assert.AreNotEqual(FoodKind.Trap, p.Food.Kind, "la zone 2 n'a pas de piège");
+                }
+                if (row.Count == 3) Assert.IsTrue(safe, "trois voies sans bon choix");
+                // 8 s à vitesse normale = 48 u au plus entre deux rangées équilibrées
+                Assert.LessOrEqual(d - last, Config.MaxGapBeforeForced, "plus de 8 s sans aliment équilibré, graine " + seed);
+            }
+        }
+    }
+
+    [Test] public void PremieresRangeesSansMalbouffeEtAvecDeuxGroupes()
+    {
+        for (int seed = 1; seed <= 200; seed++)
+        {
+            var planner = new RowPlanner(ZoneConfig.Market(), seed);
+            var groups = new HashSet<FoodGroup>();
+            for (int i = 0; i < Config.TutorialRows; i++)
+                foreach (PlannedFood p in planner.NextRow(20f + i * Config.RowSpacing))
+                {
+                    Assert.AreEqual(FoodKind.Balanced, p.Food.Kind, "malbouffe dans le tutoriel, graine " + seed);
+                    groups.Add(p.Food.Group);
+                }
+            Assert.GreaterOrEqual(groups.Count, 2, "moins de 2 groupes dans le tutoriel, graine " + seed);
+        }
+    }
+
+    [Test] public void RepartitionDesRangees_60PourCentAUnAliment()
+    {
+        int one = 0, total = 0;
+        for (int seed = 1; seed <= 200; seed++)
+        {
+            var planner = new RowPlanner(ZoneConfig.Market(), seed);
+            for (int i = 0; i < 24; i++)
+            {
+                int count = planner.NextRow(20f + i * Config.RowSpacing).Count;
+                if (i < Config.TutorialRows) continue;
+                total++;
+                if (count == 1) one++;
+            }
+        }
+        Assert.That(one / (float)total, Is.InRange(0.55f, 0.65f));
+    }
+
+    [Test] public void VagueRetire8_SaufAvecBouclier()
+    {
+        var run = new GameRun(ZoneConfig.Market());
+        Assert.IsFalse(run.ResolveWave());
+        Assert.AreEqual(52f, run.Energy.Value, 0.001f);
+        run.Eat(F("pomme")); run.Eat(F("riz")); Assert.IsTrue(run.Eat(F("carottes")));
+        float before = run.Energy.Value;
+        Assert.IsTrue(run.Shielded && run.Boosted);
+        Assert.IsTrue(run.ResolveWave());
+        Assert.AreEqual(before, run.Energy.Value);
+        Assert.AreEqual(Config.BaseSpeed * run.Energy.SpeedMultiplier * 1.25f, run.Speed, 0.001f);
+    }
+
+    [Test] public void VaguesToutesLes12Secondes_EtAnnonceDeLaMontee()
+    {
+        var run = new GameRun(ZoneConfig.Market());
+        int waves = 0, warnings = 0, hills = 0; float firstWave = 0f, warnAt = 0f, hillAt = 0f;
+        while (run.State == RunState.Playing && run.Time < 200f)
+        {
+            if (run.Energy.Value < 50f) run.Energy.Add(20f);
+            TickResult t = run.Tick(0.05f);
+            if (t.WaveDue) { waves++; if (waves == 1) firstWave = run.Time; }
+            if (t.HillWarning) { warnings++; warnAt = run.Time; }
+            if (t.HillStarted) { hills++; hillAt = run.Time; }
+        }
+        Assert.AreEqual(RunState.Won, run.State);
+        Assert.AreEqual(12f, firstWave, 0.1f);
+        Assert.GreaterOrEqual(waves, 4);
+        Assert.AreEqual(1, warnings); Assert.AreEqual(1, hills);
+        Assert.AreEqual(Config.HillWarning, hillAt - warnAt, 0.5f);
+    }
+
+    [Test] public void DefaiteEnergieBasse_PuisPlusRienNeBouge()
+    {
+        var run = new GameRun(ZoneConfig.Market());
+        while (run.State == RunState.Playing) run.Tick(0.05f);
+        Assert.AreEqual(RunState.Lost, run.State);
+        Assert.AreEqual(DefeatCause.LowEnergy, run.Cause);
+        float d = run.Distance; run.Tick(1f); Assert.AreEqual(d, run.Distance);
+    }
+
+    [Test] public void DefaiteApresEnchainementDeMalbouffe()
+    {
+        var run = new GameRun(ZoneConfig.Market());
+        run.Eat(F("soda")); run.Eat(F("donut"));
+        run.Energy.Add(-200f); run.ResolveWave();
+        Assert.AreEqual(DefeatCause.JunkChain, run.Cause);
+        StringAssert.Contains("malbouffe", DrLila.Advice(run.Cause).ToLower());
+    }
+
+    [Test] public void ScoreCompteDistanceSerieEtZoneVerte()
+    {
+        var run = new GameRun(ZoneConfig.Market());
+        for (int i = 0; i < 20; i++) run.Tick(0.05f);
+        run.Eat(F("pomme")); run.Eat(F("riz")); Assert.IsTrue(run.Eat(F("carottes")));
+        Assert.AreEqual(1, run.Streak.Completed);
+        Assert.AreEqual((int)run.Distance + 100 + (int)(30f * run.GreenTime), run.Score);
+        Assert.Greater(run.GreenTime, 0f);
+    }
+
+    [Test] public void FicheDebloqueeUneSeuleFoisParGroupe()
+    {
+        var run = new GameRun(ZoneConfig.Market());
+        run.Eat(F("pomme"));
+        Assert.AreEqual(FactTopic.Fruit, run.NewFact);
+        run.Eat(F("banane"));
+        Assert.AreEqual(FactTopic.None, run.NewFact);
+        run.Eat(F("eau")); Assert.AreEqual(FactTopic.Water, run.NewFact);
+        run.Eat(F("soda")); Assert.AreEqual(FactTopic.JunkSugar, run.NewFact);
+        run.Eat(F("burger")); Assert.AreEqual(FactTopic.JunkFat, run.NewFact);
+        CollectionAssert.AreEqual(new[] { FactTopic.Fruit, FactTopic.Water, FactTopic.JunkSugar, FactTopic.JunkFat }, run.FactsSeen);
+    }
+
+    [Test] public void ToutAlimentDuCatalogueAUneFicheNonVide()
+    {
+        foreach (FoodInfo food in FoodCatalog.All)
+        {
+            FactTopic topic = FoodFacts.TopicOf(food);
+            Assert.AreNotEqual(FactTopic.None, topic, food.Id);
+            Assert.IsNotEmpty(FoodFacts.Text(topic), food.Id);
+        }
+    }
+
+    [Test] public void Equilibrage_SurDeuxCentsGraines()
+    {
+        const int Seeds = 200;
+        int attentive = 0, idle = 0, junkWins = 0, randomWins = 0;
+        float duration = 0f, attentiveScore = 0f, junkScore = 0f;
+        for (int seed = 1; seed <= Seeds; seed++)
+        {
+            GameRun good = Simulator.Play(seed, Bot.Attentive);
+            if (good.State == RunState.Won) { attentive++; duration += good.Time; }
+            attentiveScore += good.Score;
+            if (Simulator.Play(seed, Bot.Idle).State == RunState.Won) idle++;
+            if (Simulator.Play(seed, Bot.Random).State == RunState.Won) randomWins++;
+            GameRun junk = Simulator.Play(seed, Bot.JunkEater);
+            if (junk.State == RunState.Won) junkWins++;
+            junkScore += junk.Score;
+        }
+        float mean = duration / Mathf.Max(1, attentive);
+        Debug.Log("EQUILIBRAGE attentif=" + attentive + "/" + Seeds + " immobile=" + idle + "/" + Seeds +
+                  " aleatoire=" + randomWins + "/" + Seeds + " malbouffe=" + junkWins + "/" + Seeds +
+                  " duree=" + mean.ToString("0.0") + " s scoreAttentif=" + (attentiveScore / Seeds).ToString("0") +
+                  " scoreMalbouffe=" + (junkScore / Seeds).ToString("0"));
+        Assert.GreaterOrEqual(attentive, 0.85f * Seeds, "un joueur attentif doit presque toujours gagner");
+        Assert.LessOrEqual(idle, 0.15f * Seeds, "ne rien faire ne doit pas suffire");
+        Assert.That(mean, Is.InRange(70f, 110f), "durée moyenne d'une zone");
+        Assert.Less(junkScore, attentiveScore, "le joueur qui mange de la malbouffe ne doit pas battre l'attentif en score");
+    }
+}

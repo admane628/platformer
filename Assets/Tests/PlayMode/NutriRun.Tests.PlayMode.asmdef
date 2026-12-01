@@ -1,0 +1,3 @@
+{ "name": "NutriRun.Tests.PlayMode", "references": ["NutriRun.Core", "NutriRun.Game", "UnityEngine.TestRunner", "UnityEngine.UI", "Unity.InputSystem", "Unity.InputSystem.TestFramework"],
+  "includePlatforms": [], "overrideReferences": true, "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false, "defineConstraints": ["UNITY_INCLUDE_TESTS"] }
