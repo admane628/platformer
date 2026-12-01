@@ -272,11 +272,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 878a98236414c5b42b6c844c0b4fffa8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoutonMenu
-  action: 0
-  sceneDuJeu: Level
-  audioSource: {fileID: 0}
-  sonClic: {fileID: 0}
-  attendreFinDuSon: 1
+  sceneName: Level
+  quitBtn: 0
 --- !u!82 &503164460
 AudioSource:
   m_ObjectHideFlags: 0
@@ -527,11 +524,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 878a98236414c5b42b6c844c0b4fffa8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoutonMenu
-  action: 0
-  sceneDuJeu: Level
-  audioSource: {fileID: 0}
-  sonClic: {fileID: 0}
-  attendreFinDuSon: 1
+  sceneName: 
+  quitBtn: 0
 --- !u!82 &845939909
 AudioSource:
   m_ObjectHideFlags: 0
