@@ -1,91 +1,63 @@
+using System.Collections.Generic;
+using NutriRun.Core;
 using UnityEngine;
 
+/// <summary>Crée les aliments d'un dossier d'images (un générateur « bons aliments », un générateur « malbouffe »).</summary>
 public class Generator : MonoBehaviour
 {
-    [Header("Spawner Settings")]
-    public GameObject foodPrefab;       // Single prefab to spawn
-    public float spawnInterval = 2f;    // Time between spawns in seconds
-    public float spawnXOffset = 2f;     // Extra distance off-screen to the right
+    public GameObject foodPrefab;
+    public string spriteFolder = "Sprites/food";
+    [Tooltip("Taille affichée d'un aliment.")]
+    public float itemScale = 1.05f;
 
-    [Header("Lane Settings")]
-    [Tooltip("The three possible Y positions where prefabs can spawn.")]
-    public float[] yPositions = new float[] { -0.5f, -3f, -4.5f };
+    readonly Stack<MovingSprites> pool = new Stack<MovingSprites>();
+    Dictionary<string, Sprite> sprites;
 
-    [Header("Sprite Settings")]
-    [Tooltip("Hauteur minimale en pixels souhaitée pour les sprites.")]
-    public float minHeightPixels = 100f;
-
-    public string spriteFolder = "Sprites/food"; 
-
-    private float timer;
-    private float spawnX;
-    private Sprite[] foodSprites;       // Cached array of sprites loaded from Resources
-
-    void Start()
+    /// <summary>Charge les images et prépare quelques aliments : évite tout chargement pendant la partie.</summary>
+    public void Preload(int pooled = 8)
     {
-        Camera cam = Camera.main;
-        // Calculate screen bounds in world coordinates to find the right edge
-        Vector3 rightEdge = cam.ViewportToWorldPoint(new Vector3(1, 1, cam.nearClipPlane));
-        spawnX = rightEdge.x + spawnXOffset;
-  
-        // Load all sprites from Resources/Sprites/food
-        foodSprites = Resources.LoadAll<Sprite>(spriteFolder);
-        
-
-        // Appliquer le Filter Mode "No Filter" (Point) à tous les sprites chargés
-        for (int i = 0; i < foodSprites.Length; i++)
-        {
-            Sprite sprite = foodSprites[i];
-            if (sprite != null && sprite.texture != null)
-            {
-                sprite.texture.filterMode = FilterMode.Point;
-
-                // Si la hauteur en pixels est inférieure à minHeightPixels, on crée un nouveau sprite avec un PPU adapté
-                if (sprite.rect.height < minHeightPixels)
-                {
-                    float newPPU = sprite.pixelsPerUnit * (sprite.rect.height / minHeightPixels);
-                    foodSprites[i] = Sprite.Create(
-                        sprite.texture,
-                        sprite.rect,
-                        new Vector2(0.5f, 0.5f),
-                        newPPU
-                    );
-                }
-            }
-        }
-        
+        if (sprites == null) Load();
+        while (pool.Count < pooled) pool.Push(Create());
     }
 
-    void Update()
+    /// <summary>Image d'un aliment (nom du fichier), ou null si ce dossier ne la contient pas.</summary>
+    public Sprite SpriteFor(string id)
     {
-        timer += Time.deltaTime;
-        if (timer >= spawnInterval)
-        {
-            SpawnFood();
-            timer = 0f;
-        }
+        if (sprites == null) Load();
+        Sprite sprite;
+        return sprites.TryGetValue(id, out sprite) ? sprite : null;
     }
 
-    void SpawnFood()
+    void Load()
     {
-        if (foodPrefab == null) return;
-        if (foodSprites == null || foodSprites.Length == 0) return;
-        if (yPositions == null || yPositions.Length == 0) return;
+        sprites = new Dictionary<string, Sprite>();
+        // la taille (pixels par unité), le filtre « Point » et l'absence de compression sont réglés à l'import
+        foreach (Sprite sprite in Resources.LoadAll<Sprite>(spriteFolder))
+            if (sprite != null && !sprites.ContainsKey(sprite.texture.name)) sprites.Add(sprite.texture.name, sprite);
+    }
 
-        // 1. Pick a random Y position from our array (0, 1, or 2)
-        int randomYIndex = Random.Range(0, yPositions.Length);
-        float selectedY = yPositions[randomYIndex];
+    MovingSprites Create()
+    {
+        GameObject go = Instantiate(foodPrefab);
+        go.transform.localScale = Vector3.one * itemScale;
+        go.SetActive(false);
+        MovingSprites item = go.GetComponent<MovingSprites>();
+        if (item == null) item = go.AddComponent<MovingSprites>();
+        return item;
+    }
 
-        // 2. Instantiate the prefab at the right side of the screen using the chosen Y position
-        Vector3 spawnPosition = new Vector3(spawnX, selectedY, 0f);
-        GameObject spawnedObject = Instantiate(foodPrefab, spawnPosition, Quaternion.identity);
+    public MovingSprites Spawn(FoodInfo food, Sprite sprite, Vector3 position, int lane, float distance)
+    {
+        MovingSprites item = pool.Count > 0 ? pool.Pop() : Create();
+        item.transform.position = position;
+        item.gameObject.SetActive(true);
+        item.Setup(this, food, sprite, lane, distance);
+        return item;
+    }
 
-        // 3. Pick a random sprite and apply it to the SpriteRenderer component because the prefab is just a simple cube, we add sprite later
-        int randomSpriteIndex = Random.Range(0, foodSprites.Length);
-        SpriteRenderer spriteRenderer = spawnedObject.GetComponent<SpriteRenderer>();
-
-        spriteRenderer.sprite = foodSprites[randomSpriteIndex];
-        spawnedObject.transform.localScale = Vector3.one; // Remet l'échelle à 1 par défaut
-     
+    public void Release(MovingSprites item)
+    {
+        item.gameObject.SetActive(false);
+        pool.Push(item);
     }
 }

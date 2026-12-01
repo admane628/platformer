@@ -1,0 +1,1 @@
+{ "name": "NutriRun.Game", "references": ["NutriRun.Core", "Unity.InputSystem", "UnityEngine.UI"], "autoReferenced": true }

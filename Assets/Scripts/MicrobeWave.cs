@@ -1,48 +1,39 @@
-
 using UnityEngine;
 
+/// <summary>Vague de bact√©ries sur les trois voies : impossible √† √©viter, seul le bouclier prot√®ge.</summary>
 public class MicrobeWave : MonoBehaviour
 {
-    [Header("Movement Settings")]
-    public float speed = 9f;
-    public bool toDestroy = true;
+    public float vitesse = 7f;
+    public float limiteGauche = -12f;
+    public float limiteDroite = 16f;
+    [Tooltip("D√©calage horizontal des bact√©ries par rapport √† l'objet.")]
+    public float avance = 0.8f;
 
-    private float leftBoundaryX;
+    public bool Resolved { get; private set; }
 
-    void Start()
+    private MicrobeSpawner owner;
+    private bool repoussee;
+
+    public void Launch(MicrobeSpawner spawner)
     {
-        Camera cam = Camera.main;
-
-        Vector3 leftEdge = cam.ViewportToWorldPoint(
-            new Vector3(0, 0, cam.nearClipPlane)
-        );
-
-        leftBoundaryX = leftEdge.x - 1f;
+        owner = spawner;
+        Resolved = false;
+        repoussee = false;
     }
 
     void Update()
     {
-        // DÈplacement vers la gauche
-        transform.Translate(Vector2.left * speed * Time.deltaTime);
+        float direction = repoussee ? 1f : -1f;
+        transform.Translate(Vector2.right * direction * vitesse * Time.deltaTime, Space.World);
 
-        // Destruction hors Ècran
-        if (transform.position.x < leftBoundaryX)
+        GameManager manager = GameManager.Instance;
+        if (manager != null && !Resolved && transform.position.x + avance <= manager.PlayerX + 0.4f)
         {
-            Destroy(gameObject);
+            Resolved = true;
+            repoussee = manager.OnWaveReached();
         }
-    }
 
-    void OnTriggerEnter2D(Collider2D collision)
-    {
-        if (toDestroy && collision.gameObject.name == "Player")
-        {
-            Debug.Log("CONTACT AVEC LES MICROBES !");
-
-            // RÈcupÈration du script Player
-            Player player = collision.gameObject.GetComponent<Player>();
-
-            // Destruction de la vague et de ses trois bactÈries
-            Destroy(gameObject);
-        }
+        float x = transform.position.x;
+        if (x < limiteGauche || x > limiteDroite) { if (owner != null) owner.Release(this); else Destroy(gameObject); }
     }
 }

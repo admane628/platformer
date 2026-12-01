@@ -1,64 +1,60 @@
-
+using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Cr√©e (et recycle) les vagues de bact√©ries que la partie demande.</summary>
 public class MicrobeSpawner : MonoBehaviour
 {
     [Header("Prefab")]
     [SerializeField] private GameObject microbeWavePrefab;
 
     [Header("Position d'apparition")]
-    [SerializeField] private float positionX = 10f;
-    [SerializeField] private float positionY = -2.5f;
+    [SerializeField] private float positionX = 11f;
 
-    [Header("Frequence")]
-    [SerializeField] private float intervalleNormal = 12f;
-    [SerializeField] private float intervalleFinal = 6f;
+    readonly Stack<MicrobeWave> pool = new Stack<MicrobeWave>();
+    readonly List<MicrobeWave> active = new List<MicrobeWave>();
 
-    private float timer = 0f;
-    private bool finDePartie = false;
+    public int ActiveCount { get { return active.Count; } }
 
-    void Update()
+    public void Preload()
+    {
+        if (pool.Count == 0 && active.Count == 0) pool.Push(Create());
+    }
+
+    public MicrobeWave Spawn(float topLaneY)
     {
         if (microbeWavePrefab == null)
         {
-            Debug.LogWarning("Aucun prefab de bactÈrie assignÈ !");
-            return;
+            Debug.LogError("MicrobeSpawner : aucun prefab de vague assign√©.", this);
+            return null;
         }
-
-        timer += Time.deltaTime;
-
-        float intervalle = finDePartie ? intervalleFinal : intervalleNormal;
-
-        if (timer >= intervalle)
-        {
-            Debug.Log("Le minuteur a atteint " + intervalle + " secondes !");
-            ApparaitreVague();
-            timer = 0f;
-        }
+        MicrobeWave wave = pool.Count > 0 ? pool.Pop() : Create();
+        wave.transform.position = new Vector3(positionX, topLaneY, 0f);
+        wave.gameObject.SetActive(true);
+        wave.Launch(this);
+        active.Add(wave);
+        return wave;
     }
 
-    void ApparaitreVague()
+    public void Release(MicrobeWave wave)
     {
-        Vector3 position = new Vector3(
-            positionX,
-            positionY,
-            0f
-        );
-
-        Instantiate(
-            microbeWavePrefab,
-            position,
-            Quaternion.identity
-        );
-
-        Debug.Log("NOUVELLE VAGUE CREEE !");
+        if (!active.Remove(wave)) return;
+        wave.gameObject.SetActive(false);
+        pool.Push(wave);
     }
 
-    public void ActiverFrequenceFinale()
+    /// <summary>Retire toutes les vagues en cours (fin de partie, rejouer).</summary>
+    public void ReleaseAll()
     {
-        finDePartie = true;
-        timer = 0f;
+        for (int i = active.Count - 1; i >= 0; i--) Release(active[i]);
+    }
 
-        Debug.Log("Passage ‡ une vague toutes les 6 secondes");
+    MicrobeWave Create()
+    {
+        GameObject go = Instantiate(microbeWavePrefab);
+        foreach (SpriteRenderer renderer in go.GetComponentsInChildren<SpriteRenderer>(true)) renderer.sortingOrder = 20;
+        go.SetActive(false);
+        MicrobeWave wave = go.GetComponent<MicrobeWave>();
+        if (wave == null) wave = go.AddComponent<MicrobeWave>();
+        return wave;
     }
 }

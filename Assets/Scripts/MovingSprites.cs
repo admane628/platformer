@@ -1,47 +1,38 @@
+using NutriRun.Core;
 using UnityEngine;
 
+/// <summary>Un aliment posé sur la route. Sa position est pilotée par le GameManager.</summary>
 public class MovingSprites : MonoBehaviour
 {
-    [Header("Movement Settings")]
-    public float speed = 7f;
-    public bool toDestroy = true;
-    private float leftBoundaryX;
+    public FoodInfo Food { get; private set; }
+    public int Lane { get; private set; }
+    public float Distance { get; private set; }
+    public Generator Owner { get; private set; }
 
-    void Start()
+    SpriteRenderer body;
+    SpriteRenderer glow;   // enfant « Eclat » du prefab, allumé pour les aliments équilibrés
+
+    void Awake()
     {
-        Camera cam = Camera.main;
-        Vector3 leftEdge = cam.ViewportToWorldPoint(new Vector3(0, 0, cam.nearClipPlane));
-        leftBoundaryX = leftEdge.x - 1f;
-        
+        body = GetComponent<SpriteRenderer>();
+        Transform child = transform.Find("Eclat");
+        if (child != null) glow = child.GetComponent<SpriteRenderer>();
     }
 
-    void Update()
+    public void Setup(Generator owner, FoodInfo food, Sprite sprite, int lane, float distance)
     {
-        // Move continuously from right to left
-        transform.Translate(Vector2.left * speed * Time.deltaTime);
-
-        // Destroy if outside the left border of the camera
-        if (transform.position.x < leftBoundaryX)
+        Owner = owner;
+        Food = food;
+        Lane = lane;
+        Distance = distance;
+        int order = 10 + lane;
+        body.sprite = sprite;
+        body.color = Color.white;
+        body.sortingOrder = order;
+        if (glow != null)
         {
-            Destroy(gameObject);
-        }
-    }
-
-    void OnTriggerEnter2D(Collider2D collision)
-    {
-        if (toDestroy && collision.gameObject.name == "Player"){
-            Player player = collision.gameObject.GetComponent<Player>();
-
-            if(gameObject.name.Contains("badfood")){
-                Debug.Log("badfood :( ");
-                player.PlayNextAnimation();     
-                player.baisserEnergie();           
-            } else{
-                Debug.Log("goodfood :) ");
-                player.ajouterEnergie();
-            }
-            Debug.Log(player.energie);
-            Destroy(gameObject);
+            glow.gameObject.SetActive(food.Kind == FoodKind.Balanced);
+            glow.sortingOrder = order - 1;
         }
     }
 }

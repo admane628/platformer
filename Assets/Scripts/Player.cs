@@ -1,93 +1,80 @@
+using NutriRun.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
+/// <summary>Noa : trois voies, et une apparence qui suit l'énergie (animations de l'équipe).</summary>
 public class Player : MonoBehaviour
 {
-    private Animator animator;
-    private string[] animationNames = { "Walk", "Fat1", "Fat2", "Fat3", "Fat4" };
-    private int currentIndex = 0;
-    
-    [Header("Énergie")]
-    [Range(0, 100)] public float energie = 50f;
-    [SerializeField] [Range(0, 100)] private float pourcentageChangement = 10f;
+    // noms des états du controller d'animation de l'équipe (vérifiés par un test)
+    public const string WalkState = "Walk", HeavyState = "Fat2", VeryHeavyState = "Fat4";
 
-    [Header("Déplacement")]
-    [SerializeField] private float moveAmount = 1f;
     [SerializeField] private float moveSpeed = 15f;
-    private Vector3 targetPosition;
 
-    [Header("Énergie")]
-    [Range(0, 100)] public float energie = 50f;
-    [SerializeField] private float gainParSeconde = 5f;   // +5 chaque seconde
-    [SerializeField] private float energieMax = 100f;
-    private float timer;
+    [Tooltip("Hauteur du centre de Noa pour les voies haute, centrale et basse.")]
+    public float[] laneY = { -0.9f, -1.95f, -3f };
 
-    void Start()
+    [Range(0, 100)] public float energie = 60f;   // valeur affichée (la règle est dans GameRun)
+
+    public int Lane { get; private set; } = 1;
+
+    private Animator animator;
+    private SpriteRenderer spriteRenderer;
+    private string currentAnimation;
+
+    void Awake()
     {
         animator = GetComponent<Animator>();
-        targetPosition = transform.position;
+        spriteRenderer = GetComponent<SpriteRenderer>();
+    }
 
-        PlayAnimation(currentIndex);
+    public void ResetLane()
+    {
+        Lane = 1;
+        Vector3 p = transform.position;
+        p.y = laneY[Lane];
+        transform.position = p;
+    }
+
+    /// <summary>-1 monte d'une voie, +1 descend.</summary>
+    public bool ChangeLane(int direction)
+    {
+        int next = Mathf.Clamp(Lane + direction, 0, laneY.Length - 1);
+        bool changed = next != Lane;
+        Lane = next;
+        return changed;
     }
 
     void Update()
     {
-        if (Keyboard.current == null) return;
+        Vector3 p = transform.position;
+        p.y = Mathf.MoveTowards(p.y, laneY[Lane], moveSpeed * Time.deltaTime);
+        transform.position = p;
+    }
 
-        if (Keyboard.current.upArrowKey.wasPressedThisFrame && targetPosition.y < -1.5)
+    public void Show(EnergyState state, float energy, bool boosted)
+    {
+        energie = energy;
+        // silhouette normale de 25 à 85 ; plus massive seulement quand Noa est alourdi (GDD 3.2)
+        string wanted = state != EnergyState.Heavy ? WalkState : (energy > 92f ? VeryHeavyState : HeavyState);
+        if (animator != null)
         {
-            if (Keyboard.current.upArrowKey.wasPressedThisFrame && targetPosition.y < -1.5f)
-                targetPosition.y += moveAmount;
-
-            if (Keyboard.current.downArrowKey.wasPressedThisFrame && targetPosition.y > -3.5f)
-                targetPosition.y -= moveAmount;
+            if (wanted != currentAnimation)
+            {
+                currentAnimation = wanted;
+                animator.Play(wanted);
+            }
+            animator.speed = state == EnergyState.Exhausted ? 0.5f : (boosted ? 1.5f : 1f);
         }
-
-        // ---- l'énergie augmente chaque seconde
-        timer += Time.deltaTime;
-        if (timer >= 1f)
+        if (spriteRenderer != null)
         {
-            timer -= 1f;
-            energie = Mathf.Min(energie + gainParSeconde, energieMax);
+            Color tint = Color.white;
+            if (state == EnergyState.Exhausted) tint = new Color(0.72f, 0.76f, 0.9f);
+            else if (boosted) tint = new Color(1f, 0.95f, 0.6f);
+            spriteRenderer.color = tint;
         }
-
-        // ---- la silhouette suit l'énergie
-        MettreAJourAnimation();
     }
 
-    void FixedUpdate()
+    public void Freeze()
     {
-        transform.position = Vector3.MoveTowards(transform.position, targetPosition, moveSpeed * Time.fixedDeltaTime);
-    }
-
-    public void ajouterEnergie()
-    {
-        energie = Mathf.Min(energie + energie * pourcentageChangement / 100f, 100f);
-        GameObject fond = GameObject.Find("fond/RawImage");
-        BackgroundScroller bg = fond.GetComponent<BackgroundScroller>();
-        bg.scrollSpeed = bg.scrollSpeed * 1.2f; // increase it by 20%
-    }
-
-    public void baisserEnergie()
-    {
-        energie = Mathf.Max(energie - energie * pourcentageChangement / 100f, 0f);
-        GameObject fond = GameObject.Find("fond/RawImage");
-        BackgroundScroller bg = fond.GetComponent<BackgroundScroller>();
-        bg.scrollSpeed = bg.scrollSpeed * 0.8f; // decrease it by 20%
-    }
-
-    void PlayAnimation(int index)
-    {
-        string targetAnimation = animationNames[index];
-        animator.Play(targetAnimation);
-    }
-
-    public void PlayNextAnimation()
-    {
-        // Incrémente l'index sans dépasser la taille du tableau
-        int originalIndex = currentIndex;
-        currentIndex = Mathf.Min(currentIndex + 1, animationNames.Length - 1);
- 
-        PlayAnimation(currentIndex);
+        if (animator != null) animator.speed = 0f;
     }
 }

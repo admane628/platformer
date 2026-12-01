@@ -1,22 +1,26 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// À mettre sur l'objet UI de la barre de progression.
+/// <summary>Barre de progression de la route : remplissage et tête de Noa.</summary>
 public class JaugeRouteUI : MonoBehaviour
 {
-    [SerializeField] private Transform joueur;
-    [SerializeField] private Transform arrivee;     // un objet vide posé sur la ligne d'arrivée
     [SerializeField] private Image remplissage;      // Image Type = Filled, Horizontal
     [SerializeField] private RectTransform tete;     // enfant de la barre
 
-    private float xDepart;
+    private float affiche = -1f;
 
-    void Start() { if (joueur != null) xDepart = joueur.position.x; }
+    public void Init(Image fill, RectTransform head)
+    {
+        remplissage = fill;
+        tete = head;
+    }
 
     void Update()
     {
-        if (joueur == null || arrivee == null) return;
-        float t = Mathf.Clamp01(Mathf.InverseLerp(xDepart, arrivee.position.x, joueur.position.x));
+        if (GameManager.Instance == null || GameManager.Instance.Run == null) return;
+        float t = GameManager.Instance.Run.Progress;
+        if (Mathf.Abs(t - affiche) < 0.0005f) return;   // rien à redessiner
+        affiche = t;
         if (remplissage != null) remplissage.fillAmount = t;
         if (tete != null)
         {
