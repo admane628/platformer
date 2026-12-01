@@ -127,7 +127,7 @@ Rigidbody2D:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7335768860570306219}
   m_BodyType: 0
-  m_Simulated: 1
+  m_Simulated: 0
   m_UseFullKinematicContacts: 0
   m_UseAutoMass: 0
   m_Mass: 1
@@ -194,5 +194,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ade58f94a0279a84ab297e6d0cc6dd84, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DirectAnimationSwitcher
-  moveAmount: 1
   moveSpeed: 10
+  laneY:
+  - -0.9
+  - -1.95
+  - -3
+  energie: 60
