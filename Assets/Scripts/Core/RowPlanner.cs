@@ -16,7 +16,10 @@ namespace NutriRun.Core
 
         readonly System.Random rng;
         readonly ZoneConfig zone;
-        float lastBalancedAt;
+        // temps réel (secondes de partie) où Noa a atteint la dernière rangée équilibrée, et rangées équilibrées encore devant elle
+        float lastBalancedTime;
+        readonly Queue<float> balancedAhead = new Queue<float>();
+        float lastBalancedPlanned = -1f;
 
         public RowPlanner(ZoneConfig zone, int seed)
         {
@@ -27,8 +30,29 @@ namespace NutriRun.Core
         readonly int[] lanes = { 0, 1, 2 };
         int rowIndex;
 
-        /// <summary>Aliments de la rangée située à cette distance ; speed est la vitesse de Noa (u/s) au moment de la planification.</summary>
+        /// <summary>À appeler à chaque pas de jeu : note à quel instant réel Noa atteint chaque rangée équilibrée.</summary>
+        public void Observe(float playerDistance, float now)
+        {
+            while (balancedAhead.Count > 0 && balancedAhead.Peek() <= playerDistance)
+            {
+                balancedAhead.Dequeue();
+                lastBalancedTime = now;
+            }
+        }
+
+        /// <summary>Planification à vitesse constante, Noa 17 u avant la rangée (sans suivi du temps réel) : pour les tests de répartition.</summary>
         public List<PlannedFood> NextRow(float distance, float speed)
+        {
+            float player = distance - 17f;
+            return NextRow(distance, player, player / speed, speed);
+        }
+
+        /// <summary>
+        /// Aliments de la rangée située à cette distance. playerDistance et now : position et temps de partie actuels ;
+        /// slowestSpeed : vitesse la plus basse plausible de Noa d'ici à cette rangée (GameRun.SlowestSpeedTo).
+        /// Équité du GDD : la rangée suivante ne doit jamais être atteinte plus de 8 s (réelles) après la dernière rangée équilibrée.
+        /// </summary>
+        public List<PlannedFood> NextRow(float distance, float playerDistance, float now, float slowestSpeed)
         {
             bool tutorial = rowIndex < Config.TutorialRows;
             rowIndex++;
@@ -42,9 +66,10 @@ namespace NutriRun.Core
                 int tmp = lanes[i]; lanes[i] = lanes[j]; lanes[j] = tmp;
             }
 
-            // la rangée suivante serait atteinte plus de 8 s après le dernier aliment équilibré : celle-ci en porte un
-            float seconds = (distance + Config.RowSpacing - lastBalancedAt) / Mathf.Max(speed, 0.5f);
-            bool forced = seconds > Config.MaxSecondsBetweenBalanced;
+            float v = Mathf.Max(slowestSpeed, 0.5f);
+            float reachNext = now + (distance + Config.RowSpacing - playerDistance) / v;
+            float since = balancedAhead.Count > 0 ? now + (lastBalancedPlanned - playerDistance) / v : lastBalancedTime;
+            bool forced = reachNext - since > Config.MaxSecondsBetweenBalanced;
             var row = new List<PlannedFood>(count);
             bool hasSafe = false, hasBalanced = false;
             FoodGroup firstGroup = FoodGroup.None;
@@ -62,7 +87,7 @@ namespace NutriRun.Core
                 PlannedFood planned; planned.Lane = lanes[i]; planned.Food = food;
                 row.Add(planned);
             }
-            if (hasBalanced) lastBalancedAt = distance;
+            if (hasBalanced) { balancedAhead.Enqueue(distance); lastBalancedPlanned = distance; }
             return row;
         }
 

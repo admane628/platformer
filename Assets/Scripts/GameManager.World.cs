@@ -38,7 +38,7 @@ public partial class GameManager
     {
         while (nextRow <= Run.Distance + SpawnAhead && nextRow < zone.Length - 4f)
         {
-            foreach (PlannedFood planned in planner.NextRow(nextRow, Run.PlanningSpeed)) SpawnFood(planned.Food, planned.Lane, nextRow);
+            foreach (PlannedFood planned in planner.NextRow(nextRow, Run.Distance, Run.Time, Run.SlowestSpeedTo(nextRow))) SpawnFood(planned.Food, planned.Lane, nextRow);
             nextRow += Config.RowSpacing;
         }
     }

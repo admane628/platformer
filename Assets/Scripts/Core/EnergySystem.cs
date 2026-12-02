@@ -30,6 +30,14 @@ namespace NutriRun.Core
             if (food.Kind == FoodKind.Water) slowUntil = now + Config.WaterSlowDuration;
         }
 
+        /// <summary>Somme (négative) des contrecoups qui tomberont dans les secondes à venir.</summary>
+        public float PendingWithin(float now, float horizon)
+        {
+            float sum = 0f;
+            for (int i = 0; i < pending.Count; i++) if (pending[i].Due <= now + horizon) sum += pending[i].Amount;
+            return sum;
+        }
+
         /// <summary>Avance d'un pas ; renvoie la somme (négative) des contrecoups appliqués.</summary>
         public float Tick(float dt, float now, bool onHill)
         {

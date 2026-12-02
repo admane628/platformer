@@ -36,7 +36,7 @@ namespace NutriRun.Tests
                 while (nextRow <= run.Distance + 17f && nextRow < run.Zone.Length - 4f)
                 {
                     bool hasBalanced = false;
-                    foreach (PlannedFood p in planner.NextRow(nextRow, run.PlanningSpeed))
+                    foreach (PlannedFood p in planner.NextRow(nextRow, run.Distance, run.Time, run.SlowestSpeedTo(nextRow)))
                     {
                         road.Add(new KeyValuePair<float, PlannedFood>(nextRow, p));
                         hasBalanced |= p.Food.Kind == FoodKind.Balanced;
@@ -50,6 +50,7 @@ namespace NutriRun.Tests
                     if (target != lane) { lane += target > lane ? 1 : -1; lastMove = run.Time; }
                 }
                 if (run.Tick(Dt).WaveDue) waveAt = run.Time + 2.2f;
+                planner.Observe(run.Distance, run.Time);
                 while (balancedRows.Count > 0 && run.Distance >= balancedRows.Peek())
                 {
                     balancedRows.Dequeue();

@@ -5,7 +5,10 @@ using UnityEngine.InputSystem;
 public static class LaneInput
 {
     static Vector2 start;
-    static bool tracking;
+    static bool tracking, wasHeld;   // wasHeld : détection manuelle du début d'appui, fiable aussi quand l'état « cette image » ne l'est pas
+
+    /// <summary>Oublie le geste en cours (changement de scène, tests).</summary>
+    public static void Reset() { tracking = false; wasHeld = false; }
 
     /// <summary>-1 = voie du dessus, +1 = voie du dessous, 0 = rien.</summary>
     public static int Read()
@@ -25,16 +28,16 @@ public static class LaneInput
         if (touch != null && touch.primaryTouch.press.isPressed)
         {
             held = true;
-            pressed = touch.primaryTouch.press.wasPressedThisFrame;
             position = touch.primaryTouch.position.ReadValue();
         }
         else if (mouse != null && mouse.leftButton.isPressed)
         {
             held = true;
-            pressed = mouse.leftButton.wasPressedThisFrame;
             position = mouse.position.ReadValue();
         }
 
+        pressed = held && !wasHeld;
+        wasHeld = held;
         if (pressed) { start = position; tracking = true; }
         else if (!held) tracking = false;
         else if (tracking)

@@ -15,22 +15,30 @@ public class RunTests
         for (int seed = 1; seed <= 200; seed++)
         {
             var planner = new RowPlanner(ZoneConfig.Market(), seed);
-            float last = 0f;
+            float lastRow = 0f, observedTo = 0f;
             for (float d = 20f; d < 500f; d += Config.RowSpacing)
             {
-                List<PlannedFood> row = planner.NextRow(d, speed);
+                float player = d - 17f;
+                for (float x = observedTo; x < player; x += speed * 0.05f) planner.Observe(x, x / speed);
+                observedTo = player;
+                List<PlannedFood> row = planner.NextRow(d, player, player / speed, speed);
                 var lanes = new HashSet<int>();
                 bool safe = false;
                 foreach (PlannedFood p in row)
                 {
                     Assert.IsTrue(lanes.Add(p.Lane), "deux aliments sur la même voie");
-                    if (p.Food.Kind == FoodKind.Balanced) last = d;
+                    if (p.Food.Kind == FoodKind.Balanced)
+                    {
+                        Assert.LessOrEqual((d - lastRow) / speed, Config.MaxSecondsBetweenBalanced + 0.1f,
+                            "plus de 8 s entre deux rangées équilibrées à " + speed + " u/s, graine " + seed);
+                        lastRow = d;
+                    }
                     if (p.Food.Kind == FoodKind.Balanced || p.Food.Kind == FoodKind.Water) safe = true;
                     Assert.AreNotEqual(FoodKind.Trap, p.Food.Kind, "la zone 2 n'a pas de piège");
                 }
                 if (row.Count == 3) Assert.IsTrue(safe, "trois voies sans bon choix");
-                Assert.LessOrEqual((d - last) / speed, Config.MaxSecondsBetweenBalanced,
-                    "plus de 8 s sans aliment équilibré à " + speed + " u/s, graine " + seed);
+                Assert.LessOrEqual((d + Config.RowSpacing - lastRow) / speed, Config.MaxSecondsBetweenBalanced + 0.1f,
+                    "la rangée suivante serait atteinte plus de 8 s après le dernier équilibré, " + speed + " u/s, graine " + seed);
             }
         }
     }
@@ -182,21 +190,34 @@ public class RunTests
         }
     }
 
+    // 8 s du GDD, en secondes de partie ; 0,1 s de marge = deux pas de simulation (0,05 s) pour l'instant d'arrivée sur la rangée
+    const float Limit = Config.MaxSecondsBetweenBalanced + 0.1f;
+
+    static void Gap(float[] max, int[] over, int bot, float gap)
+    {
+        max[bot] = Mathf.Max(max[bot], gap);
+        if (gap > Limit) over[bot]++;
+    }
+
     [Test] public void Equilibrage_SurDeuxCentsGraines()
     {
         const int Seeds = 200;
         int attentive = 0, idle = 0, junkWins = 0, randomWins = 0;
-        float duration = 0f, attentiveScore = 0f, junkScore = 0f, maxGap = 0f;
+        float duration = 0f, attentiveScore = 0f, junkScore = 0f;
+        var maxGap = new float[4]; var over = new int[4];
         for (int seed = 1; seed <= Seeds; seed++)
         {
             float gap;
             GameRun good = Simulator.Play(seed, Bot.Attentive, out gap);
-            maxGap = Mathf.Max(maxGap, gap);
+            Gap(maxGap, over, 0, gap);
             if (good.State == RunState.Won) { attentive++; duration += good.Time; }
             attentiveScore += good.Score;
-            if (Simulator.Play(seed, Bot.Idle).State == RunState.Won) idle++;
-            if (Simulator.Play(seed, Bot.Random).State == RunState.Won) randomWins++;
-            GameRun junk = Simulator.Play(seed, Bot.JunkEater);
+            if (Simulator.Play(seed, Bot.Idle, out gap).State == RunState.Won) idle++;
+            Gap(maxGap, over, 1, gap);
+            if (Simulator.Play(seed, Bot.Random, out gap).State == RunState.Won) randomWins++;
+            Gap(maxGap, over, 2, gap);
+            GameRun junk = Simulator.Play(seed, Bot.JunkEater, out gap);
+            Gap(maxGap, over, 3, gap);
             if (junk.State == RunState.Won) junkWins++;
             junkScore += junk.Score;
         }
@@ -204,8 +225,11 @@ public class RunTests
         Debug.Log("EQUILIBRAGE attentif=" + attentive + "/" + Seeds + " immobile=" + idle + "/" + Seeds +
                   " aleatoire=" + randomWins + "/" + Seeds + " malbouffe=" + junkWins + "/" + Seeds +
                   " duree=" + mean.ToString("0.0") + " s scoreAttentif=" + (attentiveScore / Seeds).ToString("0") +
-                  " scoreMalbouffe=" + (junkScore / Seeds).ToString("0") + " ecartMaxEntreEquilibres=" + maxGap.ToString("0.0") + " s");
-        Assert.LessOrEqual(maxGap, Config.MaxSecondsBetweenBalanced, "écart mesuré entre deux rangées équilibrées, joueur attentif");
+                  " scoreMalbouffe=" + (junkScore / Seeds).ToString("0") + " ecartMax(attentif/immobile/aleatoire/malbouffe)=" + maxGap[0].ToString("0.00") + "/" + maxGap[1].ToString("0.00") + "/" +
+                  maxGap[2].ToString("0.00") + "/" + maxGap[3].ToString("0.00") + " s, graines au-dessus de " + Limit + " s=" + over[0] + "/" + over[1] + "/" + over[2] + "/" + over[3]);
+        string[] names = { "attentif", "immobile", "aléatoire", "malbouffe" };
+        for (int b = 0; b < 4; b++)
+            Assert.AreEqual(0, over[b], "écart de plus de " + Limit + " s entre deux rangées équilibrées, joueur " + names[b] + " (max " + maxGap[b].ToString("0.00") + " s)");
         Assert.GreaterOrEqual(attentive, 0.85f * Seeds, "un joueur attentif doit presque toujours gagner");
         Assert.LessOrEqual(idle, 0.15f * Seeds, "ne rien faire ne doit pas suffire");
         Assert.That(mean, Is.InRange(70f, 110f), "durée moyenne d'une zone");

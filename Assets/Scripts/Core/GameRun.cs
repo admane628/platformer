@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace NutriRun.Core
 {
@@ -61,18 +62,20 @@ namespace NutriRun.Core
         public int Score { get { return (int)Distance + 100 * Streak.Completed + (int)(30f * GreenTime); } }
 
         /// <summary>
-        /// Vitesse prudente pour planifier les aliments (les rangées sont posées environ 3 s avant d'être atteintes) :
-        /// ralentie si Noa est épuisée ou va l'être d'ici là, sans compter l'élan.
+        /// Vitesse la plus basse plausible de Noa d'ici à la distance donnée, sans compter l'élan : état actuel,
+        /// baisse naturelle de l'énergie, contrecoups déjà programmés, prochaine vague, et pire effet possible de deux malbouffes mangées d'ici là. Sert à planifier l'équité.
         /// </summary>
-        public float PlanningSpeed
+        public float SlowestSpeedTo(float distance)
         {
-            get
-            {
-                float drain = OnHill ? Config.DrainHill : Config.DrainFlat;
-                bool exhaustedSoon = Energy.Value - drain * 3f < Config.ExhaustedBelow;
-                float factor = exhaustedSoon ? Config.ExhaustedSpeed : (Energy.State == EnergyState.Heavy ? Config.HeavySpeed : 1f);
-                return Config.BaseSpeed * factor;
-            }
+            float horizon = Mathf.Max(distance - Distance, 0f) / (Config.BaseSpeed * Config.ExhaustedSpeed);
+            float drain = OnHill ? Config.DrainHill : Config.DrainFlat;
+            float energy = Energy.Value - drain * horizon + Energy.PendingWithin(Time, horizon);
+            if (Zone.WaveInterval > 0f && nextWave - Time <= horizon) energy -= Config.WaveDamage;
+            float factor = Energy.SpeedMultiplier;
+            // une malbouffe mangée d'ici là peut alourdir Noa (gain immédiat) ou l'épuiser (contrecoups différés, deux au plus)
+            if (Energy.Value + Config.JunkGain > Config.HeavyAbove) factor = Mathf.Min(factor, Config.HeavySpeed);
+            if (energy + 2f * Config.JunkCrash < Config.ExhaustedBelow) factor = Mathf.Min(factor, Config.ExhaustedSpeed);
+            return Config.BaseSpeed * factor;
         }
 
         public TickResult Tick(float dt)

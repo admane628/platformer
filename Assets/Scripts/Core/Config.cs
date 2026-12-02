@@ -34,7 +34,7 @@ namespace NutriRun.Core
         public const float BaseSpeed = 6f;          // mètres (unités) par seconde
 
         // Offre d'aliments : c'est elle (et non les valeurs du GDD) qui règle la difficulté.
-        public const float RowSpacing = 21f;         // distance entre deux rangées : une rangée toutes les 3,5 s au pas normal (réglé par simulation)
+        public const float RowSpacing = 23f;         // distance entre deux rangées : une rangée toutes les 3,8 s au pas normal (réglé par simulation)
         public const float MaxSecondsBetweenBalanced = 8f; // équité du GDD : jamais plus de 8 s sans aliment équilibré, à la vitesse du moment
         public const float RowOneFoodShare = 0.6f;   // part des rangées à 1 aliment ; 2 aliments : 35 % ; 3 aliments : 5 %
         public const float RowTwoFoodShare = 0.35f;

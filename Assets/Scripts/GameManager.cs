@@ -144,6 +144,7 @@ public partial class GameManager : MonoBehaviour
             sfx.Play(Sfx.HillWarning);
         }
 
+        planner.Observe(Run.Distance, Run.Time);
         SpawnRows();
         MoveItems();
         microbes.Advance(dt, PlayerX, waveReached);
