@@ -34,8 +34,8 @@ namespace NutriRun.Core
         public const float BaseSpeed = 6f;          // mètres (unités) par seconde
 
         // Offre d'aliments : c'est elle (et non les valeurs du GDD) qui règle la difficulté.
-        public const float RowSpacing = 20f;         // distance entre deux rangées : une rangée toutes les 3,3 s au pas normal
-        public const float MaxGapBeforeForced = 48f; // 8 s × 6 u/s : jamais plus de 8 s au pas normal entre deux rangées équilibrées
+        public const float RowSpacing = 21f;         // distance entre deux rangées : une rangée toutes les 3,5 s au pas normal (réglé par simulation)
+        public const float MaxSecondsBetweenBalanced = 8f; // équité du GDD : jamais plus de 8 s sans aliment équilibré, à la vitesse du moment
         public const float RowOneFoodShare = 0.6f;   // part des rangées à 1 aliment ; 2 aliments : 35 % ; 3 aliments : 5 %
         public const float RowTwoFoodShare = 0.35f;
         public const int TutorialRows = 3;           // premières rangées : sans malbouffe, avec au moins 2 groupes
@@ -51,6 +51,7 @@ namespace NutriRun.Core
         public float HillStart;
         public float HillLength;
         public float BalancedShare;
+        public float WaterShare;   // l'eau vient en plus des 65 % d'équilibrés : elle est prise sur la part de malbouffe
         public float JunkShare;
         public float TrapShare;
         public float WaveInterval;
@@ -62,7 +63,7 @@ namespace NutriRun.Core
             return new ZoneConfig
             {
                 Name = "Le marché", Length = 500f, HillStart = 380f, HillLength = 60f,
-                BalancedShare = 0.65f, JunkShare = 0.35f, TrapShare = 0f, WaveInterval = 12f,
+                BalancedShare = 0.65f, WaterShare = 0.05f, JunkShare = 0.30f, TrapShare = 0f, WaveInterval = 12f,
                 Fact = "Les fruits et les légumes colorés apportent des vitamines et des fibres variées."
             };
         }

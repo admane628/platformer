@@ -33,6 +33,7 @@ public partial class GameManager : MonoBehaviour
     private float nextRow;
     private bool ended;
     private bool ready;
+    private System.Func<bool> waveReached;
     private float endScreenAt = -1f;
 
     public GameRun Run { get; private set; }
@@ -65,6 +66,7 @@ public partial class GameManager : MonoBehaviour
         Vector3 p = player.transform.position;
         p.x = PlayerStartX;
         player.transform.position = p;
+        waveReached = OnWaveReached;
         goodGenerator.Preload();
         badGenerator.Preload();
         microbes.Preload();
@@ -144,6 +146,8 @@ public partial class GameManager : MonoBehaviour
 
         SpawnRows();
         MoveItems();
+        microbes.Advance(dt, PlayerX, waveReached);
+        if (ended) return;   // la vague a mis fin à la partie
         MoveFinishLine();
         if (tick.WaveDue) SpawnWave();
 

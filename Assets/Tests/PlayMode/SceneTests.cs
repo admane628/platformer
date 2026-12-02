@@ -104,6 +104,18 @@ public class SceneTests : PlayTestBase
         Assert.AreEqual("", manager.Hud.BubbleText);
     }
 
+    [UnityTest] public IEnumerator UnMessagePrioritaireNEstPasEcraseParUnMoinsPrioritaire()
+    {
+        yield return LoadLevel();
+        manager.Hud.ResetView();
+        manager.Hud.Say("Série", 0.4f, 2);
+        manager.Hud.Say("Coup de barre", 2f, 1);
+        manager.Hud.SayLater("Fiche", 2f);
+        StringAssert.Contains("Série", manager.Hud.BubbleText);
+        yield return new WaitForSeconds(0.7f);
+        StringAssert.Contains("Coup de barre", manager.Hud.BubbleText);
+    }
+
     [UnityTest] public IEnumerator PriseDAlimentAffichePointsHaloEtSerie()
     {
         yield return LoadLevel();
@@ -111,6 +123,8 @@ public class SceneTests : PlayTestBase
         Assert.AreEqual("+8", GameObject.Find("Flottant0").GetComponent<Text>().text);
         manager.Eat(FoodCatalog.Find("soda"));
         Assert.AreEqual("+20", GameObject.Find("Flottant1").GetComponent<Text>().text);
+        float stacked = GameObject.Find("Flottant1").GetComponent<RectTransform>().anchoredPosition.y;
+        Assert.AreNotEqual(GameObject.Find("Flottant0").GetComponent<RectTransform>().anchoredPosition.y, stacked, "les textes rapprochés doivent s'empiler");
         manager.Eat(FoodCatalog.Find("riz"));
         manager.Eat(FoodCatalog.Find("carottes")); manager.Eat(FoodCatalog.Find("lait"));   // soda a cassé la série : on la refait
         manager.Eat(FoodCatalog.Find("salade"));

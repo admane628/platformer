@@ -38,7 +38,7 @@ public partial class GameManager
     {
         while (nextRow <= Run.Distance + SpawnAhead && nextRow < zone.Length - 4f)
         {
-            foreach (PlannedFood planned in planner.NextRow(nextRow)) SpawnFood(planned.Food, planned.Lane, nextRow);
+            foreach (PlannedFood planned in planner.NextRow(nextRow, Run.PlanningSpeed)) SpawnFood(planned.Food, planned.Lane, nextRow);
             nextRow += Config.RowSpacing;
         }
     }
@@ -96,7 +96,7 @@ public partial class GameManager
 
         if (streak)
         {
-            hud.Say(DrLila.Streak);
+            hud.Say(DrLila.Streak, 3.5f, 2);
             hud.Announce("Série réussie !", Gold);
             sfx.Play(Sfx.Streak);
         }
@@ -155,10 +155,10 @@ public partial class GameManager
     {
         var go = new GameObject("HaloBouclier");
         go.transform.SetParent(player.transform, false);
-        go.transform.localScale = Vector3.one * 3.2f;
+        go.transform.localScale = Vector3.one * 2.8f;
         halo = go.AddComponent<SpriteRenderer>();
         halo.sprite = glowSprite;
-        halo.color = new Color(0.35f, 0.65f, 1f, 0.85f);
+        halo.color = new Color(0.4f, 0.7f, 1f, 0.28f);
         halo.sortingOrder = 14;
         halo.enabled = false;
     }

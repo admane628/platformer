@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace NutriRun.Core
 {
@@ -26,8 +27,8 @@ namespace NutriRun.Core
         readonly int[] lanes = { 0, 1, 2 };
         int rowIndex;
 
-        /// <summary>Aliments de la rangée située à cette distance.</summary>
-        public List<PlannedFood> NextRow(float distance)
+        /// <summary>Aliments de la rangée située à cette distance ; speed est la vitesse de Noa (u/s) au moment de la planification.</summary>
+        public List<PlannedFood> NextRow(float distance, float speed)
         {
             bool tutorial = rowIndex < Config.TutorialRows;
             rowIndex++;
@@ -41,8 +42,9 @@ namespace NutriRun.Core
                 int tmp = lanes[i]; lanes[i] = lanes[j]; lanes[j] = tmp;
             }
 
-            // la rangée suivante serait trop loin du dernier aliment équilibré : celle-ci en porte un
-            bool forced = distance + Config.RowSpacing - lastBalancedAt > Config.MaxGapBeforeForced;
+            // la rangée suivante serait atteinte plus de 8 s après le dernier aliment équilibré : celle-ci en porte un
+            float seconds = (distance + Config.RowSpacing - lastBalancedAt) / Mathf.Max(speed, 0.5f);
+            bool forced = seconds > Config.MaxSecondsBetweenBalanced;
             var row = new List<PlannedFood>(count);
             bool hasSafe = false, hasBalanced = false;
             FoodGroup firstGroup = FoodGroup.None;
@@ -75,9 +77,9 @@ namespace NutriRun.Core
         FoodInfo PickAny()
         {
             double r = rng.NextDouble();
-            if (r < zone.BalancedShare)
-                return Pick(rng.NextDouble() < 0.15 ? FoodKind.Water : FoodKind.Balanced);
-            if (r < zone.BalancedShare + zone.JunkShare) return Pick(FoodKind.Junk);
+            if (r < zone.BalancedShare) return Pick(FoodKind.Balanced);
+            if (r < zone.BalancedShare + zone.WaterShare) return Pick(FoodKind.Water);
+            if (r < zone.BalancedShare + zone.WaterShare + zone.JunkShare) return Pick(FoodKind.Junk);
             return Pick(zone.TrapShare > 0f ? FoodKind.Trap : FoodKind.Junk);
         }
 

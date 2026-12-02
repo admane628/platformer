@@ -21,19 +21,20 @@ public class MicrobeWave : MonoBehaviour
         repoussee = false;
     }
 
-    void Update()
+    /// <summary>Fait avancer la vague d'un pas de simulation (le même temps que le reste de la partie).</summary>
+    public void Advance(float dt, float playerX, System.Func<bool> onReached)
     {
         float direction = repoussee ? 1f : -1f;
-        transform.Translate(Vector2.right * direction * vitesse * Time.deltaTime, Space.World);
+        transform.Translate(Vector2.right * direction * vitesse * dt, Space.World);
 
-        GameManager manager = GameManager.Instance;
-        if (manager != null && !Resolved && transform.position.x + avance <= manager.PlayerX + 0.4f)
+        if (!Resolved && transform.position.x + avance <= playerX + 0.4f)
         {
             Resolved = true;
-            repoussee = manager.OnWaveReached();
+            repoussee = onReached();
+            if (!gameObject.activeSelf) return;   // la partie s'est terminée et a retiré la vague
         }
 
         float x = transform.position.x;
-        if (x < limiteGauche || x > limiteDroite) { if (owner != null) owner.Release(this); else Destroy(gameObject); }
+        if (x < limiteGauche || x > limiteDroite) owner.Release(this);
     }
 }

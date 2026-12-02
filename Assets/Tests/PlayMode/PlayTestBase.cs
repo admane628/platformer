@@ -46,7 +46,8 @@ public static class BotPilot
     public static void Steer(GameManager manager, bool starving)
     {
         GameRun run = manager.Run;
-        if (run.Time - lastMove < 0.25f && run.Time > lastMove) return;
+        if (run.Time < lastMove) lastMove = 0f;   // nouvelle partie
+        if (run.Time - lastMove < 0.25f) return;
         float next = float.MaxValue;
         foreach (MovingSprites item in manager.Items)
         {

@@ -13,6 +13,9 @@ namespace NutriRun.Core
         readonly List<Entry> recent = new List<Entry>();
 
         public int Completed { get; private set; }
+        /// <summary>Plus longue suite d'aliments équilibrés sans malbouffe (l'eau est neutre) : « plus longue série » du GDD.</summary>
+        public int LongestChain { get; private set; }
+        int chain;
 
         public int CountAt(float now)
         {
@@ -28,8 +31,12 @@ namespace NutriRun.Core
             if (food.Kind != FoodKind.Balanced)
             {
                 recent.Clear();
+                chain = 0;
                 return false;
             }
+
+            chain++;
+            if (chain > LongestChain) LongestChain = chain;
 
             CountAt(now);
             Entry entry; entry.Time = now; entry.Group = food.Group;

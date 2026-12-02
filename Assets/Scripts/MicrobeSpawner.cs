@@ -42,6 +42,13 @@ public class MicrobeSpawner : MonoBehaviour
         pool.Push(wave);
     }
 
+    /// <summary>Fait avancer toutes les vagues d'un pas de simulation.</summary>
+    public void Advance(float dt, float playerX, System.Func<bool> onReached)
+    {
+        for (int i = active.Count - 1; i >= 0; i--)
+            if (i < active.Count) active[i].Advance(dt, playerX, onReached);
+    }
+
     /// <summary>Retire toutes les vagues en cours (fin de partie, rejouer).</summary>
     public void ReleaseAll()
     {

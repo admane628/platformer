@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// <summary>Vie de l'interface : expiration des bulles, textes flottants, flash rouge et zone sûre.</summary>
 public partial class HudController
 {
-    struct Queued { public string Text; public float Seconds; public float NotBefore; }
+    struct Queued { public string Text; public float Seconds; public float NotBefore; public int Priority; }
 
     class FloatingText { public Text Text; public RectTransform Rect; public float Age = 99f; public float Offset; }
 
@@ -13,7 +13,9 @@ public partial class HudController
     const float FloatLife = 0.9f;
     const float FloatRise = 110f;     // pixels de canvas parcourus pendant la vie du texte
 
-    readonly Queue<Queued> pending = new Queue<Queued>();
+    readonly List<Queued> pending = new List<Queued>();
+    int bubblePriority;
+    float lastFloatTime = -10f, lastFloatOffset;
     readonly FloatingText[] floating = new FloatingText[FloatCount];
     int nextFloating;
     float bubbleUntil, bannerUntil;
@@ -58,11 +60,14 @@ public partial class HudController
         FloatingText f = floating[nextFloating];
         nextFloating = (nextFloating + 1) % FloatCount;
         f.Age = 0f;
-        f.Offset = (nextFloating % 3) * 46f;   // deux prises rapprochées ne se superposent pas
+        // des prises rapprochées s'empilent au lieu de se superposer
+        f.Offset = Time.time - lastFloatTime < 0.7f && lastFloatOffset < 160f ? lastFloatOffset + 54f : 0f;
+        lastFloatTime = Time.time;
+        lastFloatOffset = f.Offset;
         f.Text.text = message;
         f.Text.color = color;
         f.Rect.anchorMin = f.Rect.anchorMax = new Vector2(view.x, view.y);
-        f.Rect.anchoredPosition = Vector2.zero;
+        f.Rect.anchoredPosition = new Vector2(0f, f.Offset);
         f.Text.gameObject.SetActive(true);
     }
 
@@ -102,11 +107,19 @@ public partial class HudController
 
         if (banner.activeSelf && Time.time > bannerUntil) banner.SetActive(false);
         if (bubble.activeSelf && Time.time > bubbleUntil) bubble.SetActive(false);
-        if (!bubble.activeSelf && pending.Count > 0 && Time.time >= pending.Peek().NotBefore)
-        {
-            Queued next = pending.Dequeue();
-            Say(next.Text, next.Seconds);
-        }
+        if (!bubble.activeSelf && pending.Count > 0) ShowNextPending();
+    }
+
+    // Le message en attente de plus haute priorité (à priorité égale : le plus ancien) passe quand la bulle est libre.
+    void ShowNextPending()
+    {
+        int best = -1;
+        for (int i = 0; i < pending.Count; i++)
+            if (Time.time >= pending[i].NotBefore && (best < 0 || pending[i].Priority > pending[best].Priority)) best = i;
+        if (best < 0) return;
+        Queued next = pending[best];
+        pending.RemoveAt(best);
+        ShowBubble(next.Text, next.Seconds, next.Priority);
     }
 
     // La zone sûre change à la rotation de l'écran (paysage gauche / droite) et à chaque changement de résolution.

@@ -100,8 +100,15 @@ public class CaptureTests : PlayTestBase
         manager.Eat(FoodCatalog.Find("soda"));
         yield return Shot("jeu_bulle_malbouffe_" + size, width, height);
 
-        manager.OnWaveReached();
-        yield return Shot("jeu_vague_subie_" + size, width, height);
+        manager.Hud.ResetView();
+        Object.FindAnyObjectByType<MicrobeSpawner>().Spawn(manager.Noa.laneY[0]);
+        int resolved = manager.Run.WavesHit + manager.Run.WavesBlocked;
+        while (manager.Run.WavesHit + manager.Run.WavesBlocked == resolved && manager.Run.State == RunState.Playing)
+        {
+            if (manager.Run.Energy.Value < 45f) manager.Run.Energy.Add(20f);
+            manager.Step(0.05f);
+        }
+        yield return Shot("jeu_vague_arrivee_sur_noa_" + size, width, height);
 
         while (!manager.Run.OnHill && manager.Run.State == RunState.Playing) Play(1f);
         Play(2f);

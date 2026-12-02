@@ -93,6 +93,7 @@ public class RulesTests
         Assert.AreEqual(2, s.CountAt(3f));
         s.Register(F("soda"), 4f); Assert.AreEqual(0, s.CountAt(4f));
         s.Register(F("pomme"), 5f); s.Register(Trap, 6f); Assert.AreEqual(0, s.CountAt(6f));
+        Assert.AreEqual(2, s.LongestChain);
     }
 
     [Test] public void ChaqueImageDeLEquipeEstClassee()

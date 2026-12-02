@@ -27,18 +27,36 @@ public partial class HudController
         shownHill = false;
     }
 
-    /// <summary>Message immédiat de Dr Lila (il remplace celui qui est affiché).</summary>
-    public void Say(string message, float seconds = 3.5f)
+    /// <summary>
+    /// Message de Dr Lila. Il remplace celui qui est affiché sauf si celui-ci est plus prioritaire :
+    /// il attend alors son tour. Priorités : 0 fiche et intro, 1 réaction à un événement, 2 série réussie.
+    /// </summary>
+    public void Say(string message, float seconds = 3.5f, int priority = 1)
+    {
+        if (bubble.activeSelf && priority < bubblePriority) Enqueue(message, seconds, priority, 0f);
+        else ShowBubble(message, seconds, priority);
+    }
+
+    void ShowBubble(string message, float seconds, int priority)
     {
         bubbleText.text = "Dr Lila : " + message;
         bubble.SetActive(true);
         bubbleUntil = Time.time + seconds;
+        bubblePriority = priority;
+    }
+
+    void Enqueue(string message, float seconds, int priority, float delay)
+    {
+        const int MaxPending = 4;
+        foreach (Queued q in pending) if (q.Text == message) return;
+        if (pending.Count >= MaxPending) return;
+        pending.Add(new Queued { Text = message, Seconds = seconds, NotBefore = Time.time + delay, Priority = priority });
     }
 
     /// <summary>Message de Dr Lila qui attend que la bulle soit libre (et que le délai soit passé).</summary>
     public void SayLater(string message, float seconds = 4f, float delay = 0f)
     {
-        pending.Enqueue(new Queued { Text = message, Seconds = seconds, NotBefore = Time.time + delay });
+        Enqueue(message, seconds, 0, delay);
     }
 
     public void Announce(string message, Color color, float seconds = 2.5f)
@@ -96,8 +114,9 @@ public partial class HudController
 
         var text = new StringBuilder(512);
         text.Append("Distance : ").Append(Mathf.RoundToInt(Mathf.Min(run.Distance, run.Zone.Length)))
-            .Append(" m   ·   Séries réussies : ").Append(run.Streak.Completed)
-            .Append("   ·   Zone verte : ").Append(Mathf.RoundToInt(run.GreenTime)).Append(" s\n");
+            .Append(" m   ·   Zone verte : ").Append(Mathf.RoundToInt(run.GreenTime)).Append(" s\n");
+        text.Append("Séries réussies : ").Append(run.Streak.Completed)
+            .Append("   ·   Plus longue série : ").Append(run.Streak.LongestChain).Append("\n");
         text.Append("<b>Score : ").Append(run.Score).Append("</b>\n\n");
         if (!won) text.Append("Dr Lila : ").Append(DrLila.Advice(run.Cause)).Append("\n\n");
 
@@ -113,7 +132,7 @@ public partial class HudController
         int hidden = run.FactsSeen.Count + (won ? 1 : 0) - lines;
         if (hidden > 0) facts.Append("\n<i>… et ").Append(hidden).Append(hidden > 1 ? " autres fiches" : " autre fiche").Append("</i>");
         endFacts.text = facts.ToString();
-        endFacts.rectTransform.anchoredPosition = new Vector2(0f, won ? -200f : -290f);
+        endFacts.rectTransform.anchoredPosition = new Vector2(0f, won ? -236f : -330f);
 
         bubble.SetActive(false);
         banner.SetActive(false);

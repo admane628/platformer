@@ -15,6 +15,16 @@ namespace NutriRun.Tests
 
         public static GameRun Play(int seed, Bot bot)
         {
+            float unused;
+            return Play(seed, bot, out unused);
+        }
+
+        /// <param name="maxGapSeconds">Plus long temps passé entre deux rangées portant un aliment équilibré, mesuré dans la partie.</param>
+        public static GameRun Play(int seed, Bot bot, out float maxGapSeconds)
+        {
+            maxGapSeconds = 0f;
+            var balancedRows = new Queue<float>();
+            float lastBalancedTime = 0f;
             var run = new GameRun(ZoneConfig.Market());
             var planner = new RowPlanner(run.Zone, seed);
             var random = new System.Random(seed * 7919 + 1);
@@ -25,7 +35,13 @@ namespace NutriRun.Tests
             {
                 while (nextRow <= run.Distance + 17f && nextRow < run.Zone.Length - 4f)
                 {
-                    foreach (PlannedFood p in planner.NextRow(nextRow)) road.Add(new KeyValuePair<float, PlannedFood>(nextRow, p));
+                    bool hasBalanced = false;
+                    foreach (PlannedFood p in planner.NextRow(nextRow, run.PlanningSpeed))
+                    {
+                        road.Add(new KeyValuePair<float, PlannedFood>(nextRow, p));
+                        hasBalanced |= p.Food.Kind == FoodKind.Balanced;
+                    }
+                    if (hasBalanced) balancedRows.Enqueue(nextRow);
                     nextRow += Config.RowSpacing;
                 }
                 if (run.Time - lastMove > LaneChangeDelay)
@@ -33,7 +49,13 @@ namespace NutriRun.Tests
                     int target = Choose(bot, run, road, lane, random);
                     if (target != lane) { lane += target > lane ? 1 : -1; lastMove = run.Time; }
                 }
-                if (run.Tick(Dt).WaveDue) waveAt = run.Time + 2.2f;   // la vague met environ 2 s à atteindre Noa
+                if (run.Tick(Dt).WaveDue) waveAt = run.Time + 2.2f;
+                while (balancedRows.Count > 0 && run.Distance >= balancedRows.Peek())
+                {
+                    balancedRows.Dequeue();
+                    maxGapSeconds = Mathf.Max(maxGapSeconds, run.Time - lastBalancedTime);
+                    lastBalancedTime = run.Time;
+                }   // la vague met environ 2 s à atteindre Noa
                 for (int i = road.Count - 1; i >= 0; i--)
                 {
                     float ahead = road[i].Key - run.Distance;
@@ -72,7 +94,7 @@ namespace NutriRun.Tests
                 return kind == FoodKind.Junk ? 10f : kind == FoodKind.Balanced ? 5f : 1f;
             switch (kind)
             {
-                case FoodKind.Balanced: return energy > 80f ? -1f : 10f;
+                case FoodKind.Balanced: return energy > 62f ? -1f : 10f;   // vise la zone verte (40 à 70)
                 case FoodKind.Water: return 4f;
                 default: return -5f;
             }

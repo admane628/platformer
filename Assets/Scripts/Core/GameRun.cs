@@ -60,6 +60,21 @@ namespace NutriRun.Core
         /// <summary>Score : distance + 100 par série réussie + 30 par seconde en zone verte.</summary>
         public int Score { get { return (int)Distance + 100 * Streak.Completed + (int)(30f * GreenTime); } }
 
+        /// <summary>
+        /// Vitesse prudente pour planifier les aliments (les rangées sont posées environ 3 s avant d'être atteintes) :
+        /// ralentie si Noa est épuisée ou va l'être d'ici là, sans compter l'élan.
+        /// </summary>
+        public float PlanningSpeed
+        {
+            get
+            {
+                float drain = OnHill ? Config.DrainHill : Config.DrainFlat;
+                bool exhaustedSoon = Energy.Value - drain * 3f < Config.ExhaustedBelow;
+                float factor = exhaustedSoon ? Config.ExhaustedSpeed : (Energy.State == EnergyState.Heavy ? Config.HeavySpeed : 1f);
+                return Config.BaseSpeed * factor;
+            }
+        }
+
         public TickResult Tick(float dt)
         {
             var result = new TickResult();
